@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment (chala peddadi, GitHub ki upload cheyakudadu)
+venv/
+.venv/
+
+# Environment / secrets
+.env
+.env.*
+
+# Database (local data GitHub ki pampoddu)
+database.db
+*.db-shm
+*.db-wal
+
+# Uploaded photos / scans
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Flask session cache
+.flask_session_data/
+
+# Logs and temporary debug files
+*.log
+debug_server.py
+debug_server.bat
+debug.bat
+test_start.py
+quick_test.bat
+run_test.py
+run_test2.py
+test_run.bat
+verify_syntax.py
+check_app.py
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

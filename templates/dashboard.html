@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart PPE – Dashboard</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <a href="/" class="logo">Smart PPE</a>
+            <nav class="main-nav">
+                <a href="/dashboard">Dashboard</a>
+                <a href="/profile">Profile</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container dashboard-page">
+        <div class="page-header">
+            <h1>Worker Dashboard</h1>
+            <p style="color:var(--text-secondary)">Welcome, {{ username }} · {{ job_role }}</p>
+        </div>
+
+        <!-- Required PPE Section -->
+        <div class="card">
+            <div class="card-header"><h3>Required PPE for {{ job_role }}</h3></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+                {% for p in required_ppe %}
+                <span class="chip">{{ p }}</span>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- PPE Scanner Section -->
+        <div class="card">
+            <div class="card-header"><h3>PPE Scanner</h3></div>
+            <p style="color:var(--text-secondary)">Upload your photo → scanner detects PPE items</p>
+            <input type="file" id="image-upload" accept="image/*" style="display:none;">
+            <button id="browse-btn" class="btn btn-primary">Browse Image</button>
+            <button id="camera-btn" class="btn btn-secondary" style="margin-left:8px">Use Camera</button>
+
+            <div id="preview-area" style="display:none;margin-top:16px">
+                <img id="preview-img" style="max-width:100%;max-height:350px;border-radius:8px;border:1px solid #e2e8f0">
+            </div>
+
+            <div id="result-area" style="display:none;margin-top:16px"></div>
+
+            <div id="camera-stream" style="margin-top:16px; text-align:center; display:none;">
+                <video id="video" width="100%" style="max-width:500px; border-radius:8px; border:1px solid #e2e8f0;"></video>
+                <div style="margin-top:10px;">
+                    <button id="capture-btn" class="btn btn-primary" style="display:none;">Capture & Scan</button>
+                    <button id="stop-camera" class="btn btn-secondary" style="margin-left:8px; display:none;">Stop Camera</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- History / Admin Detections -->
+        <div class="card">
+            <div class="card-header">
+                <h3>{% if role == 'admin' %}Recent Detections{% else %}My Recent Scans{% endif %}</h3>
+            </div>
+            {% if detections %}
+            <div style="overflow-x:auto">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Detected PPE</th>
+                            <th>Missing PPE</th>
+                            <th>Time</th>
+                            {% if role == 'admin' %}<th>Action</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in detections %}
+                        <tr>
+                            <td><span class="badge badge-{{ 'success' if d.safety_status=='pass' else ('warning' if d.safety_status=='partial' else 'error') }}">{{ d.safety_status|capitalize }}</span></td>
+                            <td>{{ d.detected_ppe or 'None' }}</td>
+                            <td>{{ d.missing_ppe or 'None' }}</td>
+                            <td>{{ d.timestamp }}</td>
+                            {% if role == 'admin' %}<td>
+                                <button class="btn btn-sm" onclick="verifyDetection({{ d.id }})" {% if d.verified %}disabled title="Already verified"{% endif %}>Verify</button>
+                                <button class="btn btn-sm" onclick="sendAlert({{ d.id }})" {% if d.alert_sent %}disabled title="Alert already sent"{% endif %}>Alert</button>
+                            </td>{% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="color:var(--text-secondary)">No scans yet. Upload an image above to start.</p>
+            {% endif %}
+        </div>
+
+        <!-- Install App Prompt -->
+        {% if role == 'admin' %}
+        <div class="card">
+            <div class="card-header"><h3>Install App</h3></div>
+            <button id="install-btn" class="btn btn-primary" style="margin-top:10px">📱 Install Smart PPE App</button>
+        </div>
+        {% endif %}
+
+        <!-- Admin Stats + Export CSV -->
+        {% if role == 'admin' %}
+        <div class="card">
+            <div class="card-header"><h3>Admin Stats</h3></div>
+            <div class="stats-row">
+                <div class="stat-box"><span>{{ stats.detections }}</span><label>Total Detections</label></div>
+                <div class="stat-box"><span>{{ stats.alerts }}</span><label>Alerts</label></div>
+                <div class="stat-box"><span>{{ stats.pass_rate }}%</span><label>Pass Rate</label></div>
+            </div>
+            <div style="margin-top:12px; text-align:right">
+                <a href="/api/reports/csv" class="btn btn-secondary">Export CSV Report</a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Admin Audit Logs -->
+        {% if role == 'admin' and audit_logs %}
+        <div class="card">
+            <div class="card-header"><h3>Audit Logs</h3></div>
+            <div style="overflow-x:auto">
+                <table class="table">
+                    <thead>
+                        <tr><th>Actor</th><th>Action</th><th>Details</th><th>Time</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for a in audit_logs %}
+                        <tr>
+                            <td>{{ a.actor_name }}</td>
+                            <td>{{ a.action }}</td>
+                            <td>{{ a.details }}</td>
+                            <td>{{ a.timestamp }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <p class="note" style="font-size:12px;color:var(--text-secondary)">
+            Demo mode: YOLO model weights not added yet. Human verification is important.
+        </p>
+    </main>
+
+    <script>
+        // PWA Install Prompt
+        let deferredPrompt;
+        const installBtn = document.getElementById('install-btn');
+        if (installBtn) {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.style.display = 'block';
+            });
+            installBtn.addEventListener('click', async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    await deferredPrompt.userChoice;
+                    deferredPrompt = null;
+                } else {
+                    alert('Chrome menu → "Install app" leda "Add to Home screen" click cheyandi');
+                }
+            });
+            installBtn.style.display = 'none';
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration failed:', err));
+        }
+
+        const browseBtn = document.getElementById('browse-btn');
+        const cameraBtn = document.getElementById('camera-btn');
+        const fileInput = document.getElementById('image-upload');
+        const previewArea = document.getElementById('preview-area');
+        const previewImg = document.getElementById('preview-img');
+        const resultArea = document.getElementById('result-area');
+        const cameraStream = document.getElementById('camera-stream');
+        const video = document.getElementById('video');
+        const captureBtn = document.getElementById('capture-btn');
+        const stopCameraBtn = document.getElementById('stop-camera');
+
+        let stream = null;
+
+        browseBtn.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            stopCamera();
+            await scanFile(file);
+        });
+
+        cameraBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                cameraStream.style.display = 'block';
+                captureBtn.style.display = 'inline-block';
+                stopCameraBtn.style.display = 'inline-block';
+                cameraBtn.style.display = 'none';
+                previewArea.style.display = 'none';
+            } catch (err) {
+                alert('Camera access denied or not available: ' + err.message);
+            }
+        });
+
+        stopCameraBtn.addEventListener('click', stopCamera);
+
+        captureBtn.addEventListener('click', () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            canvas.toBlob(async (blob) => {
+                stopCamera();
+                const file = new File([blob], 'camera_' + Date.now() + '.jpg', { type: 'image/jpeg' });
+                await scanFile(file);
+            }, 'image/jpeg');
+        });
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            video.srcObject = null;
+            cameraStream.style.display = 'none';
+            captureBtn.style.display = 'none';
+            stopCameraBtn.style.display = 'none';
+            cameraBtn.style.display = 'inline-block';
+        }
+
+        async function scanFile(file) {
+            previewArea.style.display = 'block';
+            previewImg.src = URL.createObjectURL(file);
+            resultArea.style.display = 'block';
+            resultArea.innerHTML = '<p>Scanning...</p>';
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                const resp = await fetch('/api/detect', { method: 'POST', body: formData });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Scan failed');
+
+                const statusClass = data.safety_status === 'pass' ? 'badge-success'
+                                  : data.safety_status === 'partial' ? 'badge-warning' : 'badge-error';
+
+                resultArea.innerHTML = `
+                    <p><strong>Safety Status:</strong> <span class="badge ${statusClass}">${data.safety_status}</span></p>
+                    <p><strong>Detected PPE:</strong> ${(data.detected_ppe || []).join(', ') || 'None'}</p>
+                    ${data.missing_ppe && data.missing_ppe.length
+                        ? `<p style="color:var(--error)"><strong>Missing PPE:</strong> ${data.missing_ppe.join(', ')}</p>`
+                        : `<p style="color:var(--success)"><strong>✅ All required PPE present!</strong></p>`}
+                    <button class="btn btn-secondary" id="alert-btn">Report to Supervisor</button>
+                    <button class="btn btn-secondary" id="refresh-btn">Refresh History</button>
+                `;
+
+                document.getElementById('alert-btn').addEventListener('click', async () => {
+                    await fetch(`/api/detection/${data.id}/alert`, { method: 'POST' });
+                    alert('Supervisor ki alert pampincham!');
+                });
+                document.getElementById('refresh-btn').addEventListener('click', () => location.reload());
+            } catch (err) {
+                resultArea.innerHTML = '<p style="color:var(--error)">Error: ' + err.message + '</p>';
+            }
+        }
+
+        async function verifyDetection(id) {
+            const resp = await fetch(`/api/detection/${id}/verify`, { method: 'POST' });
+            if (resp.ok) location.reload(); else alert('Verify failed');
+        }
+
+        async function sendAlert(id) {
+            const resp = await fetch(`/api/detection/${id}/alert`, { method: 'POST' });
+            if (resp.ok) location.reload(); else alert('Alert failed');
+        }
+    </script>
+</body>
+</html>

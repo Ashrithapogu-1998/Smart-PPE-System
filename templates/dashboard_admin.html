@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart PPE – Admin Dashboard</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav>
+        <div class="navbar">
+            <a href="/" class="logo">Smart PPE</a>
+            <div class="nav-links">
+                <a href="/dashboard">Dashboard</a>
+                <a href="/api/detections">History</a>
+                <a href="/logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1>Admin Dashboard</h1>
+
+        <div class="dashboard-grid">
+            <!-- Workers Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>Workers Registered</h3>
+                </div>
+                <p class="text-sm text-secondary" id="worker-count">Loading...</p>
+            </div>
+
+            <!-- Recent Alerts Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>Recent Safety Alerts</h3>
+                </div>
+                <p class="text-sm text-secondary" id="alert-count">Loading...</p>
+            </div>
+
+            <!-- Recent Detections Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>Recent PPE Detections</h3>
+                </div>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Worker</th>
+                                <th>Status</th>
+                                <th>Time</th>
+                                <th>Missing PPE</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detections-table">
+                            <!-- Will be populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats Section -->
+        <div class="dashboard-grid" style="margin-top: 2rem;">
+            <div class="card">
+                <h3>Total Detections</h3>
+                <p class="text-3xl font-bold" id="total-detections">0</p>
+            </div>
+            <div class="card">
+                <h3>Safety Pass Rate</h3>
+                <p class="text-3xl font-bold" id="safety-pass-rate">0%</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Fetch dashboard data
+        async function loadDashboard() {
+            try {
+                const workersResp = await fetch("/api/workers");
+                const workersData = await workersResp.json();
+                document.getElementById("worker-count").textContent = workersData.workers.length;
+
+                const detectionsResp = await fetch("/api/detections");
+                const detectionsData = await detectionsResp.json();
+
+                // Count recent alerts (partial/fail status)
+                const recent = detectionsData.detections.slice(0, 10);
+                const alertCount = recent.filter(d => d.safety_status !== "pass").length;
+                document.getElementById("alert-count").textContent = alertCount;
+
+                // Total detections
+                document.getElementById("total-detections").textContent = detectionsData.detections.length;
+
+                // Safety pass rate
+                const passed = detectionsData.detections.filter(d => d.safety_status === "pass").length;
+                const total = detectionsData.detections.length;
+                const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+                document.getElementById("safety-pass-rate").textContent = `${passRate}%`;
+
+                // Populate table
+                const tableBody = document.getElementById("detections-table");
+                tableBody.innerHTML = "";
+
+                recent.forEach(d => {
+                    const missing = d.missing_ppe ? d.missing_ppe.split(", ") : [];
+                    const missingText = missing.length > 0 ? missing.join(", ") : "None";
+                    if (missing.length > 3) {
+                        missingText += ` + ${missing.length - 3} more`;
+                    }
+
+                    const statusClass = d.safety_status === "pass" ? "badge-success" :
+                                       d.safety_status === "partial" ? "badge-warning" : "badge-error";
+
+                    // Add annotated image if available
+                    const hasAnnotated = d.annotated_image_url ? `<br><small>Annotated: <a href="${d.annotated_image_url}" target="_blank">view</a></small>` : "";
+
+                    const row = document.createElement("tr");
+                    row.innerHTML = `
+                        <td>${d.worker_id || "—"}</td>
+                        <td><span class="badge badge-${statusClass}">${d.safety_status}</span>${hasAnnotated}</td>
+                        <td>${new Date(d.timestamp).toLocaleString()}</td>
+                        <td>${missingText}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            } catch (err) {
+                console.error("Failed to load dashboard:", err);
+            }
+        }
+
+        // Logout
+        function handleLogout() {
+            fetch("/logout", { method: "POST" })
+                .then(() => {
+                    sessionStorage.clear();
+                    window.location.href = "/";
+                });
+        }
+
+        // Initialize
+        document.addEventListener("DOMContentLoaded", loadDashboard);
+    </script>
+</body>
+</html>

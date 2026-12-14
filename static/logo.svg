@@ -1,0 +1,32 @@
+<svg width="200" height="200" viewBox="0 0 400 360" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="helmetGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffb822;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#1e3a5f;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0f172a;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <!-- Yellow hard hat -->
+  <path d="M200 30
+           C150 30 115 70 115 115
+           L115 130 L285 130 L285 115
+           C285 70 250 30 200 30 Z"
+        fill="url(#helmetGrad)" />
+  <rect x="210" y="38" width="10" height="58" rx="5" fill="#eab308"/>
+  <rect x="185" y="42" width="10" height="52" rx="5" fill="#eab308"/>
+  <rect x="105" y="125" width="190" height="18" rx="9" fill="#f59e0b"/>
+  <!-- Navy shield below hat -->
+  <path d="M125 148
+           L200 178
+           L275 148
+           L275 220
+           L200 268
+           L125 220 Z"
+        fill="url(#shieldGrad)" />
+  <!-- Chevrons (double V) -->
+  <path d="M145 178 L200 208 L255 178 L255 202 L200 232 L145 202 Z" fill="white" opacity="0.95"/>
+  <path d="M165 208 L200 228 L235 208 L235 228 L200 248 L165 228 Z" fill="white" opacity="0.95"/>
+</svg>

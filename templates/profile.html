@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart PPE – My Profile</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <a href="/" class="logo">Smart PPE</a>
+            <nav class="main-nav">
+                <a href="/dashboard">Dashboard</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="page-header">
+            <h1>My Profile</h1>
+            <p style="color:var(--text-secondary)">Your safety information & PPE history</p>
+        </div>
+
+        <!-- Profile Card -->
+        <div class="card profile-card">
+            <div class="profile-header">
+                {% if worker.photo_path %}
+                <img src="{{ worker.photo_path }}" class="profile-photo" alt="Profile Photo">
+                {% else %}
+                <div class="profile-photo-placeholder">👤</div>
+                {% endif %}
+                <div class="profile-info">
+                    <h2>{{ worker.username }}</h2>
+                    <p><strong>Role:</strong> {{ worker.role }}</p>
+                    <p><strong>Job Role:</strong> {{ worker.job_role }}</p>
+                    <p><strong>Salary:</strong> ₹ {{ worker.salary }}</p>
+                    <p><strong>Member Since:</strong> {{ worker.created_at }}</p>
+                </div>
+            </div>
+
+            <!-- Photo Upload -->
+            <div class="profile-section">
+                <h3>Upload Profile Photo</h3>
+                <form id="photo-form">
+                    <input type="file" id="photo-input" accept="image/*" style="display:none;">
+                    <button type="button" class="btn btn-primary" onclick="document.getElementById('photo-input').click()">Choose File</button>
+                    <button type="submit" class="btn btn-secondary" style="margin-left:8px">Upload</button>
+                </form>
+                <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:8px">Photo will appear on your profile and scanner</p>
+            </div>
+
+            <!-- PPE Requirements -->
+            <div class="profile-section">
+                <h3>Required PPE for {{ worker.job_role }}</h3>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                    {% for ppe in required_ppe %}
+                    <span class="chip">{{ ppe }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Missing Equipment History -->
+            {% if missing_summary %}
+            <div class="profile-section">
+                <h3>Missing Equipment History</h3>
+                <div style="overflow-x:auto">
+                    <table class="table">
+                        <thead>
+                            <tr><th>Missing PPE</th><th>Times Missed</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item, count in missing_summary.items() %}
+                            <tr><td>{{ item }}</td><td>{{ count }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="profile-section">
+                <h3>Missing Equipment History</h3>
+                <p style="color:var(--text-success)">✅ No missing equipment detected yet!</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <p class="note" style="font-size:12px;color:var(--text-secondary);margin-top:24px">
+            Demo mode: This is a prototype. Human verification is important before entering workplace.
+        </p>
+    </main>
+
+    <script>
+        // Photo Upload
+        document.getElementById('photo-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const file = document.getElementById('photo-input').files[0];
+            if (!file) return alert('Please select a photo');
+
+            const formData = new FormData();
+            formData.append('photo', file);
+
+            try {
+                const resp = await fetch('/api/upload-photo', { method: 'POST', body: formData });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Upload failed');
+
+                // Show uploaded photo immediately
+                const photoPlaceholder = document.querySelector('.profile-photo-placeholder');
+                if (photoPlaceholder) {
+                    photoPlaceholder.outerHTML = `<img src="${data.photo_url}" class="profile-photo" alt="Profile Photo">`;
+                } else {
+                    document.querySelector('.profile-photo').src = data.photo_url;
+                }
+
+                alert('Profile photo uploaded!');
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        });
+    </script>
+</body>
+</html>

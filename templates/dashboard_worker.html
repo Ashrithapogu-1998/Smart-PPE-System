@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart PPE – Worker Dashboard</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav>
+        <div class="navbar">
+            <a href="/" class="logo">Smart PPE</a>
+            <div class="nav-links">
+                <a href="/dashboard">Dashboard</a>
+                <a href="/logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1>Worker Dashboard</h1>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Welcome, <span id="worker-name"></span></h3>
+            </div>
+            <div class="card-body">
+                <p>Please stand in front of the camera for PPE scanning.</p>
+
+                <div class="scan-section" id="scan-section">
+                    <h4>PPE Scanner</h4>
+                    <input type="file" id="image-upload" accept="image/*" style="display:none;">
+                    <button id="browse-btn" class="btn btn-primary" style="width:100%; margin-bottom:1rem;">
+                        Browse & Scan Image
+                    </button>
+                    <div id="preview-area" style="margin-top:1rem; display:none; min-height:200px; border:2px dashed var(--border); border-radius:8px; padding:2rem; text-align:center;">
+                        <p>No image selected</p>
+                    </div>
+                    <div id="result-area" style="margin-top:1rem; display:none; padding-top:1rem; border-top:1px solid var(--border);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize worker name
+        document.getElementById("worker-name").textContent = "<?php echo htmlspecialchars($worker['username'] ?? 'Worker'); ?>";
+
+        // Fetch role-based PPE requirements
+        async function loadRolePPES() {
+            const role = "<?php echo htmlspecialchars($worker['role'] ?? 'worker'); ?>";
+            try {
+                const resp = await fetch(`/api/role-ppes/${role}`);
+                const ppeData = await resp.json();
+                displayPPES(ppeData.required_ppe);
+            } catch (err) {
+                console.error("Failed to load PPE requirements:", err);
+            }
+        }
+
+        function displayPPES(requiredPPE) {
+            const previewArea = document.getElementById("preview-area");
+            const expectedHtml = `
+                <div style="margin-top: 1rem;">
+                    <h5>Expected PPE for <?php echo htmlspecialchars($worker['role']); ?>:</h5>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        ${requiredPPE.map(ppe => `<span style="background: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem;">${ppe}</span>`).join('')}
+                    </div>
+                </div>
+            `;
+            previewArea.innerHTML = expectedHtml;
+        }
+
+        // Handle image upload and detection
+        document.getElementById("browse-btn").addEventListener("click", () => {
+            document.getElementById("image-upload").click();
+        });
+
+        document.getElementById("image-upload").addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append("image", file);
+
+            // Show preview
+            document.getElementById("preview-area").style.display = "block";
+            document.getElementById("preview-area").innerHTML = `<img src="${URL.createObjectURL(file)}" style="max-width:100%; max-height:300px;">`;
+
+            // Show result area initially empty
+            document.getElementById("result-area").innerHTML = '<p>Scanning...</p>';
+            document.getElementById("result-area").style.display = "block";
+
+            try {
+                const resp = await fetch("/api/detect", { method: "POST", body: formData });
+                const data = await resp.json();
+
+                // Display results
+                const resultArea = document.getElementById("result-area");
+                const statusClass = data.safety_status === "pass" ? "badge-success" :
+                                   data.safety_status === "partial" ? "badge-warning" : "badge-error";
+
+                // Determine missing PPE comparison with role requirements
+                const role = "<?php echo htmlspecialchars($worker['role'] ?? 'worker'); ?>";
+                let expectedPPE = [];
+                try {
+                    const ppeResp = await fetch(`/api/role-ppes/${role}`);
+                    const ppeData = await ppeResp.json();
+                    expectedPPE = ppeData.required_ppe || [];
+                } catch (e) {
+                    console.error("Failed to fetch role PPE:", e);
+                }
+
+                // Calculate which expected items are missing
+                const detectedSet = new Set(data.detected_ppe || []);
+                const missingExpected = expectedPPE.filter(item => !detectedSet.includes(item));
+
+                let missingHtml = "";
+                if (missingExpected.length > 0) {
+                    missingHtml = `<p><strong>Missing PPE (for ${role}:</strong> ${missingExpected.join(", ")}</p>`;
+                } else {
+                    missingHtml = "<p>All required PPE detected!</p>";
+                }
+
+                resultArea.innerHTML = `
+                    <div style="margin-top: 1rem;">
+                        <p><strong>Safety Status:</strong> <span class="badge badge-${statusClass}">${data.safety_status}</span></p>
+                        ${missingHtml}
+                    </div>
+                    <p><strong>Detected PPE:</strong> ${(data.detected_ppe || []).join(", ") || "None"}</p>
+                    <img src="${data.image_url}" style="max-width:100%; margin-top:1rem; border-radius:6px; border: 1px solid var(--border);">
+                    ${data.annotated_image_url ? `<br><strong>Annotated Image:</strong> <img src="${data.annotated_image_url}" style="max-width:100%; margin-top:0.5rem; border-radius:4px; border: 1px solid var(--border);">` : ""}
+                `;
+            } catch (err) {
+                console.error("Detection error:", err);
+                document.getElementById("result-area").innerHTML = '<p class="text-error">Error during detection. Please try again.</p>';
+            }
+
+            document.getElementById("result-area").style.display = "block";
+        });
+
+        // Initialize on load
+        document.addEventListener("DOMContentLoaded", loadRolePPES);
+    </script>
+</body>
+</html>
