@@ -124,3 +124,12 @@ To run this project locally on your machine, follow these steps:
 
 ## 📝 License
 Distributed under the MIT License. See `LICENSE` for more information.
+
+
+## 📸 Project Screenshots
+
+### Admin Dashboard
+![Admin Dashboard](images/admin_dashboard.png)
+
+### Worker Dashboard
+![Worker Dashboard](images/worker_dashboard.png)
